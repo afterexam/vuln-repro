@@ -1,0 +1,4 @@
+# 0.16.1 验证（同一 mock API、同一调用方式）
+(a) 无鉴权 tools/call -> HTTP 401 {"code":-32001,"message":"Unauthorized: CircleCI token required via Authorization: Bearer or Circle-Token header"}
+(b) 带鉴权 + metachar fileName -> isError, "Input validation error: Invalid arguments for tool run_evaluation_tests: fileName may only contain letters, numbers, dot, underscore, and hyphen at params.promptFiles[0].fileName"
+(b) 执行残留检查: /tmp/foteval_marker2 不存在

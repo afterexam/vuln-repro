@@ -1,0 +1,5 @@
+call_status=200
+event: message
+data: {"result":{"content":[{"type":"text","text":"Pipeline run successfully. View it at: https://app.circleci.com/pipelines/gh/fo-lab/demo/101"}]},"jsonrpc":"2.0","id":2}
+
+

@@ -1,0 +1,4 @@
+# 0.16.0 注入段在本地按捕获的生成配置原样执行（bash，CIRCLE_NODE_INDEX=0，sudo 用等价 stub）
+marker_exists=YES (/tmp/foteval_marker)
+whoami_content=[uid=1000(sandbox) gid=1000(sandbox) groups=1000(sandbox)]
+block_exit=0
