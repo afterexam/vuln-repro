@@ -29,3 +29,36 @@ run_evaluation_tests 工具根据调用方输入生成 CircleCI 流水线配置�
 **参考**：
 - https://github.com/CircleCI-Public/mcp-server-circleci/security/advisories/GHSA-m9x7-h9px-p447
 - https://github.com/CircleCI-Public/mcp-server-circleci/pull/169
+
+---
+
+# （二）SQLite MCP Server create_table 多语句走私 SQL 注入漏洞
+
+**漏洞标题**：SQLite MCP Server（isaacgounton/sqlite-mcp-server）create_table 工具多语句走私 SQL 注入漏洞
+
+**CVE 编号**：CVE-2026-77631（GHSA-459m-cfmm-c26v）
+
+**漏洞类型**：SQL 注入（CWE-89）
+
+**CVSS 评分**：9.3（Critical）
+
+**受影响产品与版本**：isaacgounton/sqlite-mcp-server < 1.1.0（npm 包 sqlite-mcp-server；stdio 与 Streamable HTTP 双传输均经同一 create_table 入口）
+
+**修复版本**：1.1.0（commit 5e5d8d7，PR #3；1.1.1 另引入 HTTP 鉴权 fail-closed）
+
+**漏洞描述**：
+create_table 工具的校验函数 validateCreateTableQuery() 仅检查语句以 "create table" 开头，未调用 queryHasMultipleStatements()（同文件的 read_query/write_query 校验均调用该函数）。调用方在合法 CREATE TABLE 语句后以分号拼接任意 SQL（DROP/DELETE/UPDATE/SELECT），整串通过校验后被 SQL 引擎逐句执行。Streamable HTTP 部署在 1.1.1 之前不强制鉴权，未鉴权远程调用者可对目标数据库任意读、写、删。
+
+**复现步骤**（本地隔离靶场，未接触任何真实第三方资产）：
+1. 检出漏洞版 commit bc3207b（v1.0.0）构建，文件库预置 secrets 表 1 行，HTTP 模式启动（端口 8030，无鉴权）；
+2. 无鉴权调用 create_table，query 为 "CREATE TABLE poc_notes (id INTEGER PRIMARY KEY); DROP TABLE secrets;"，服务端返回成功；
+3. list_tables 确认 secrets 已消失，read_query 读 secrets 报 "no such table: secrets"；外部直读数据库文件确认 secrets 已被 DROP 且破坏持久化落盘；
+4. 对照组：修复版 1.1.0（commit 4146b0a）同一载荷被拒（error -32602 "Multiple statements are not allowed"），secrets 表与数据完整。
+
+**危害说明**：未鉴权远程调用者可执行任意 SQL，实现对目标库数据销毁、篡改与窃取；文件库模式下破坏持久化。
+
+**修复建议**：升级至 1.1.0（建议 1.1.1 并启用 MCP_AUTH_TOKEN）；无法升级时将 HTTP 端口置于鉴权代理之后。
+
+**参考**：
+- https://github.com/isaacgounton/sqlite-mcp-server/security/advisories/GHSA-459m-cfmm-c26v
+- https://github.com/isaacgounton/sqlite-mcp-server/commit/5e5d8d77dc07779710cdb48fff8b2755f7df58b5

@@ -1,3 +1,5 @@
+> 本库其他报告：[cve-2026-77631-sqlite-mcp/README.md](cve-2026-77631-sqlite-mcp/README.md)（SQLite MCP Server CVE-2026-77631 多语句走私 SQL 注入）
+
 # CVE-2026-95856 本地复现：CircleCI MCP Server 未授权命令注入（run_evaluation_tests → RCE）
 
 ## 概要
