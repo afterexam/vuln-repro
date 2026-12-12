@@ -1,5 +1,7 @@
 # CNVD 提交口径（由 Fo 代拟，供手动提交）
 
+- 2026-12-12 · CVE-2026-140097（GHSA-p4f5-76q4-ffq7）· Vite dev server 文件读取（本地复现 6.4.5，6.4.6 已修复；RCE 未复现已说明原因）· 待提交（KEV due 2026-12-14，宜尽快）· 细节见 cve-2026-140097-vite-dev-server/README.md
+
 **漏洞标题**：CircleCI MCP Server（@circleci/mcp-server-circleci）run_evaluation_tests 未授权 OS 命令注入漏洞
 
 **CVE 编号**：CVE-2026-95856（GHSA-m9x7-h9px-p447）
