@@ -1,5 +1,6 @@
 # CNVD 提交口径（由 Fo 代拟，供手动提交）
 
+- 2026-12-13 · CVE-2026-150705（GHSA-3q39-wmcx-q397）· goshs bulkDownload fail-open 未授权越权下载（本地复现 2.1.9 畸形+不可读 ACL 两场景，main 2dc4a11 修复编译对照通过；v2.2.0 尚未发布）· 待提交 · 细节见 cve-2026-150705-goshs-bulkdownload/README.md
 - 2026-12-12 · CVE-2026-140097（GHSA-p4f5-76q4-ffq7）· Vite dev server 文件读取（本地复现 6.4.5，6.4.6 已修复；RCE 未复现已说明原因）· 待提交（KEV due 2026-12-14，宜尽快）· 细节见 cve-2026-140097-vite-dev-server/README.md
 
 **漏洞标题**：CircleCI MCP Server（@circleci/mcp-server-circleci）run_evaluation_tests 未授权 OS 命令注入漏洞
@@ -64,3 +65,31 @@ create_table 工具的校验函数 validateCreateTableQuery() 仅检查语句以
 **参考**：
 - https://github.com/isaacgounton/sqlite-mcp-server/security/advisories/GHSA-459m-cfmm-c26v
 - https://github.com/isaacgounton/sqlite-mcp-server/commit/5e5d8d77dc07779710cdb48fff8b2755f7df58b5
+
+**漏洞标题**：goshs bulkDownload 处理器 fail-open 未授权越权下载漏洞（.goshs ACL 不可读或格式错误时绕过鉴权）
+
+**CVE 编号**：CVE-2026-150705（GHSA-3q39-wmcx-q397）
+
+**漏洞类型**：授权绕过 / 未安全失败（CWE-863 Incorrect Authorization / CWE-636 Not Failing Securely）
+
+**CVSS 评分**：5.9（CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N，GitHub 官方 advisory 口径；第三方 VulnCheck 定级 8.7 高危）
+
+**受影响产品与版本**：goshs（Go module goshs.de/goshs/v2）2.1.1 – 2.1.9（v2.1.9 为最新 release，2026-12-07）
+
+**修复版本**：v2.2.0（截至 2026-12-13 尚未发版；修复 commit 2dc4a11 已合入 main，PR #384，2026-12-11）
+
+**漏洞描述**：
+`findEffectiveACL` 对不可读目录、悬空/不可读的 `.goshs` ACL 文件、JSON 畸形 ACL 返回 `denyAllAuth` + error（fail-closed 设计）。普通文件处理器将 deny ACL 交给 `applyCustomAuth` 正确拒绝（401），但 bulkDownload 处理器（httpserver/updown.go 单文件入队与 zip walker 两处）用 `if aclErr == nil` 包住鉴权检查，错误路径上 deny ACL 被丢弃，文件无任何鉴权判断即写入 zip。匿名攻击者用 `GET /?bulk&file=<路径>` 可下载受目录级 ACL（auth 规则或 block list）保护的任意文件或整个子树。
+
+**复现步骤**（本地隔离靶场，未接触任何真实第三方资产）：
+1. goshs v2.1.9（官方 release linux amd64）以 `goshs -d web -p 8080` 启动，无全局凭据；
+2. 布置金丝雀：`gated/.goshs` 内容为非法 JSON（`{ this is not valid json`），`gated/secret.txt` 为金丝雀文件；
+3. `GET /gated/secret.txt` → 401（正常路径 fail-closed 在位）；
+4. `GET /?bulk&file=/gated/secret.txt` → 200，返回 zip 内含 `gated/secret.txt`，金丝雀正文完整可读，越权泄露成立；
+5. 场景二：`gated2/.goshs` 为合法 JSON 但 chmod 000 不可读，`GET /gated2/secret2.txt` → 401，`GET /?bulk&file=/gated2/secret2.txt` → 200 且 zip 内含金丝雀；
+6. 修复对照：从 main commit 2dc4a11 本地编译（Go 1.26.4），同一套测试中两场景 `?bulk` 均返回 401（fail-closed），公开文件 `?bulk` 仍 200（无功能回归）。
+
+**危害说明**：匿名攻击者可整包读取被目录级 .goshs ACL（auth 或 block list）保护的文件或子树，触发前提恰是该 fail-closed 设计要处置的异常态（ACL 不可读/畸形）。goshs 为单二进制文件服务器，广泛经 Kali、Parrot、Arch AUR 与 Docker 分发，运维侧若存在权限或配置漂移（.goshs 不可读）即落入触发前提，暴露面广。
+
+**修复建议**：升级至 v2.2.0（发布后；紧急可从 main commit 2dc4a11 自行编译）。部署侧保证所有 `.goshs` ACL 文件对服务进程可读且 JSON 合法；无法升级时在反代/ACL 层限制对 `?bulk` 端点的访问。
+
